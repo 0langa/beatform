@@ -9,11 +9,11 @@
 // The OpenBLAS build is the exact artifact the FEAT-004 phase-1 spike
 // benchmarked on the reference machine (whisper small RTF 0.24–0.42).
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { downloadToFile } from "./lib/download.mjs";
+import { extractZip } from "./lib/extract-zip.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEST_DIR = path.join(ROOT, "src-tauri", "binaries", "whisper");
@@ -83,21 +83,7 @@ console.log("Extracting whisper-cli + runtime DLLs…");
 const extractDir = path.join(binDir, "_whisper_extract");
 rmSync(extractDir, { recursive: true, force: true });
 mkdirSync(extractDir, { recursive: true });
-// PowerShell Expand-Archive: always present on Windows + GitHub runners
-// (Git Bash's GNU tar reads neither zips nor C:\ paths — fetch-ffmpeg lesson).
-if (process.platform === "win32") {
-  execFileSync(
-    "powershell",
-    [
-      "-NoProfile",
-      "-Command",
-      "Expand-Archive -Path '_whisper.zip' -DestinationPath '_whisper_extract' -Force",
-    ],
-    { cwd: binDir },
-  );
-} else {
-  execFileSync("unzip", ["-q", "_whisper.zip", "-d", "_whisper_extract"], { cwd: binDir });
-}
+extractZip("_whisper.zip", "_whisper_extract", binDir);
 
 // v1.9.1's zip nests everything under Release/.
 const srcDir = path.join(extractDir, "Release");

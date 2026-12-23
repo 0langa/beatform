@@ -19,11 +19,11 @@
 // reference Iris Xe (REPORT.md adjustment 2) — this pair is what makes the
 // default GPU path real.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { downloadToFile } from "./lib/download.mjs";
+import { extractZip } from "./lib/extract-zip.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEST_DIR = path.join(ROOT, "src-tauri", "binaries", "onnxruntime");
@@ -101,21 +101,7 @@ for (const pkg of PACKAGES) {
   const extractDir = path.join(binDir, `_${pkg.name}_extract`);
   rmSync(extractDir, { recursive: true, force: true });
   mkdirSync(extractDir, { recursive: true });
-  if (process.platform === "win32") {
-    execFileSync(
-      "powershell",
-      [
-        "-NoProfile",
-        "-Command",
-        `Expand-Archive -Path '_${pkg.name}.zip' -DestinationPath '_${pkg.name}_extract' -Force`,
-      ],
-      { cwd: binDir },
-    );
-  } else {
-    execFileSync("unzip", ["-q", `_${pkg.name}.zip`, "-d", `_${pkg.name}_extract`], {
-      cwd: binDir,
-    });
-  }
+  extractZip(`_${pkg.name}.zip`, `_${pkg.name}_extract`, binDir);
 
   for (const f of pkg.files) {
     const src = path.join(extractDir, ...f.from.split("/"));
