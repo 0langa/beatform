@@ -10,11 +10,11 @@
 // sidecar executable next to the app, keeping the MIT app itself clean —
 // see src-tauri/binaries/FFMPEG-LICENSE.txt.
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { downloadToFile } from "./lib/download.mjs";
+import { extractZip } from "./lib/extract-zip.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DEST = path.join(ROOT, "src-tauri", "binaries", "ffmpeg-x86_64-pc-windows-msvc.exe");
@@ -74,22 +74,7 @@ const binDir = path.join(ROOT, "src-tauri", "binaries");
 const extractDir = path.join(binDir, "_ffmpeg_extract");
 rmSync(extractDir, { recursive: true, force: true });
 mkdirSync(extractDir, { recursive: true });
-// NOT `tar`: Git Bash puts GNU tar first in PATH and it reads neither zip
-// archives nor "C:\" paths. PowerShell's Expand-Archive is always present
-// on Windows (and on GitHub's windows runners); unzip covers the rest.
-if (process.platform === "win32") {
-  execFileSync(
-    "powershell",
-    [
-      "-NoProfile",
-      "-Command",
-      "Expand-Archive -Path '_ffmpeg.zip' -DestinationPath '_ffmpeg_extract' -Force",
-    ],
-    { cwd: binDir },
-  );
-} else {
-  execFileSync("unzip", ["-q", "_ffmpeg.zip", "-d", "_ffmpeg_extract"], { cwd: binDir });
-}
+extractZip("_ffmpeg.zip", "_ffmpeg_extract", binDir);
 const inner = ASSET.replace(/\.zip$/, "");
 const extracted = path.join(extractDir, inner, "bin", "ffmpeg.exe");
 
