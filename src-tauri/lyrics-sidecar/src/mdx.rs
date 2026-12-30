@@ -4,9 +4,15 @@
 //! sustained CPU (adjustment 2) — with silent-but-reported CPU fallback.
 
 use crate::stft::{self, MdxStft};
+use ort::environment::Environment;
 use ort::session::Session;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::OnceLock;
+
+// Keep the runtime environment alive across isolation and alignment, and
+// through the sidecar's hard exit (which intentionally skips DLL teardown).
+static RUNTIME: OnceLock<Environment> = OnceLock::new();
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum GpuMode {
@@ -30,10 +36,18 @@ impl GpuMode {
 pub fn init_runtime(dylib: &Path) -> Result<(), String> {
     let builder = ort::init_from(dylib)
         .map_err(|e| format!("could not load onnxruntime at {}: {e}", dylib.display()))?;
-    // commit() returns false only when an environment was already committed,
-    // which cannot happen in this single-init binary.
-    builder.commit();
-    Ok(())
+    let environment = builder
+        .build()
+        .map_err(|e| format!("could not initialize onnxruntime: {e}"))?;
+    RUNTIME
+        .set(environment)
+        .map_err(|_| "onnxruntime was already initialized".to_string())
+}
+
+pub(crate) fn runtime() -> Result<&'static Environment, String> {
+    RUNTIME
+        .get()
+        .ok_or_else(|| "onnxruntime has not been initialized".to_string())
 }
 
 /// Planar stereo stem, (left, right).
@@ -66,7 +80,7 @@ impl Mdx {
     }
 
     fn build(model: &Path, dml: bool, threads: usize) -> Result<Self, String> {
-        let mut builder = Session::builder().map_err(|e| e.to_string())?;
+        let mut builder = Session::builder(runtime()?).map_err(|e| e.to_string())?;
         if dml {
             builder = builder
                 .with_execution_providers([ort::ep::DirectML::default().build().error_on_failure()])
@@ -152,5 +166,5 @@ impl Mdx {
 /// time estimates before any download.
 pub fn probe_dml() -> bool {
     use ort::ep::ExecutionProvider;
-    ort::ep::DirectML::default().is_available().unwrap_or(false)
+    ort::ep::DirectML::is_available().unwrap_or(false)
 }

@@ -379,7 +379,7 @@ impl Aligner {
     /// SLOWER than CPU on the reference iGPU (REPORT adjustment 2).
     pub fn create(model: &Path, vocab_path: &Path, threads: usize) -> Result<Self, String> {
         let vocab = Vocab::load(vocab_path)?;
-        let mut builder = Session::builder().map_err(|e| e.to_string())?;
+        let mut builder = Session::builder(crate::mdx::runtime()?).map_err(|e| e.to_string())?;
         if threads > 0 {
             builder = builder
                 .with_intra_threads(threads)

@@ -786,6 +786,11 @@ async fn download_part(
         // updater installs one on its own path, but this download must not
         // depend on the updater having run. Idempotent: install_default errs
         // when one is already set, which is fine either way.
+        //
+        // rustls 0.23.48 deprecated the ring provider: no post-quantum key
+        // exchange. It stays: the only bundled alternative is aws-lc-rs, the
+        // subtree Cargo.toml keeps out, and the updater installs ring as well.
+        #[expect(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
         let client = reqwest::Client::builder()
             // Bounded failure beats a wedged download: without these a dead
