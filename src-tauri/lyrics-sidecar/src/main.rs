@@ -1039,7 +1039,7 @@ fn transcribe(
                         emit(&Event::Progress {
                             stage: Stage::Transcribe,
                             pct: Some(pct),
-                            eta_sec: (pct > 1.0).then(|| elapsed * (100.0 - pct) / pct),
+                            eta_sec: (pct > 1.0).then_some(elapsed * (100.0 - pct) / pct),
                             rtf: None,
                         });
                     } else if !line.is_empty() {
